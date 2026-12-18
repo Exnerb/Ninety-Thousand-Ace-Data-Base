@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ninety Thousand Ace (เก้าหมื่นไร่) — Status Calculator & Shared Database</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            slateink: '#0f172a',
+            navy: '#1e293b',
+            parchment: '#f8f4ea',
+            parchment2: '#efe8d6',
+            brass: '#b45309',
+            jade: '#0f766e',
+            crimson: '#b91c1c',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(180, 83, 9, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(15, 118, 110, 0.08), transparent 38%),
+        #ece6d8;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .card-tactical {
+      background: #fbf8f1;
+      border: 1px solid #d6cbb4;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+    .pixel-avatar {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top Navigation & Google Sheets Live Sync Bar -->
+  <header class="sticky top-0 z-30 bg-slateink text-slate-100 border-b border-slate-700/80 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300 font-extrabold text-lg">
+            90K
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">
+              Ninety Thousand Ace (เก้าหมื่นไร่) — Status Calculator &amp; Shared Database
+            </h1>
+            <p class="text-xs text-slate-300">
+              ซิงก์ฐานข้อมูล Google Sheets ฟรี • แคชอัตโนมัติในเครื่อง • แชร์ใช้งานกับเพื่อนได้ทันที
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            พร้อมใช้งาน (Local Seed)
+          </span>
+          <button id="btnExportJson" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 transition">
+            Export JSON
+          </button>
+          <label class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 transition cursor-pointer">
+            Import JSON
+            <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="btnResetSeed" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-900/60 hover:bg-rose-800 border border-rose-500/40 text-rose-100 transition">
+            Reset Seed
+          </button>
+        </div>
+      </div>
+
+      <!-- Google Sheets Sync Bar -->
+      <div class="bg-navy/90 border border-slate-700 rounded-xl p-2.5 flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
+        <div class="flex items-center gap-2 text-xs font-semibold text-amber-300 shrink-0 px-1">
+          <span>Google Sheets Sync</span>
+        </div>
+        <input
+          id="sheetUrlInput"
+          type="text"
+          value="https://docs.google.com/spreadsheets/d/1B5ENECyB5NDTjsZSbYnCwiUhYNx5D4pQCQYpbKHSrrY/edit"
+          placeholder="วางลิงก์ Google Sheets สาธารณะ หรือ Spreadsheet ID..."
+          class="flex-1 rounded-lg bg-slate-950/80 border border-slate-600 px-3 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400"
+        />
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnSyncNow" type="button" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">
+            Sync Now
+          </button>
+          <button id="btnCopySheetTemplate" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">
+            Copy CSV Header
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <!-- Toast / Feedback Banner -->
+    <div id="feedbackBanner" class="hidden rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-3">
+      <span id="feedbackText"></span>
+      <button id="btnCloseFeedback" type="button" class="text-xs opacity-75 hover:opacity-100 font-bold">ปิด</button>
+    </div>
+
+    <!-- Primary Mode Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex rounded-xl bg-parchment2 p-1 border border-[#d6cbb4]">
+        <button id="tabCalc" type="button" class="mode-tab px-4 py-2 rounded-lg text-sm font-bold bg-slateink text-white shadow-sm transition">
+          1. Status Calculator
+        </button>
+        <button id="tabDb" type="button" class="mode-tab px-4 py-2 rounded-lg text-sm font-bold text-slate-700 hover:text-slate-950 transition">
+          2. Database Browser &amp; Editor
+        </button>
+      </div>
+      <div id="lastSyncInfo" class="text-xs text-slate-600 tabular-nums">
+        แหล่งข้อมูล: Seed เริ่มต้นจาก Google Sheets (1_ขุนพล, 2.1_กลยุทธ์ขั้นต้น)
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 1: CALCULATOR ==================== -->
+    <section id="viewCalc" class="space-y-5">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <!-- Left Column: General, Tactics (3 slots), Equipment & Policy -->
+        <div class="xl:col-span-5 space-y-5">
+          <!-- General Card -->
+          <div class="card-tactical rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-[#e2d8c3] pb-3">
+              <div>
+                <h2 class="text-base font-extrabold text-slateink">เลือกขุนพล &amp; ค่าฐาน</h2>
+                <p class="text-xs text-slate-500">อ้างอิงจากแท็บ 1_ขุนพล</p>
+              </div>
+              <span id="charTierBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                ระดับ 2
+              </span>
+            </div>
+
+            <div class="flex items-start gap-4">
+              <label class="group relative w-24 h-24 rounded-xl border-2 border-dashed border-[#c5b79b] bg-[#e9f1ec] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer">
+                <img id="avatarPreview" alt="รูปขุนพล" class="hidden w-full h-full object-contain pixel-avatar" />
+                <svg id="avatarPlaceholder" viewBox="0 0 24 24" class="w-14 h-14 text-slate-700" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="M12 3l7 3v6c0 4.8-3 8.2-7 9.8-4-1.6-7-5-7-9.8V6l7-3z" fill="#cbd5e1" />
+                  <path d="M12 7v10M8 11h8" stroke="#0f172a" stroke-width="2" />
+                </svg>
+                <span class="absolute bottom-0 inset-x-0 bg-slateink/80 text-[10px] text-white text-center py-0.5">เปลี่ยนรูป</span>
+                <input id="avatarUploadInput" type="file" accept="image/*" class="hidden" />
+              </label>
+
+              <div class="flex-1 space-y-2.5">
+                <div>
+                  <label for="selectGeneral" class="block text-xs font-bold text-slate-700 mb-1">ขุนพล / ร่างแปลง</label>
+                  <select id="selectGeneral" class="w-full rounded-xl bg-white border border-[#cbbd9f] px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brass"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="rounded-lg bg-parchment2 px-2.5 py-1.5 border border-[#ddd1b8]">
+                    <span class="text-slate-500 block">ระยะช่องโจมตี</span>
+                    <span id="displayAttackRange" class="font-bold text-slateink">รอระบุ</span>
+                  </div>
+                  <div class="rounded-lg bg-parchment2 px-2.5 py-1.5 border border-[#ddd1b8]">
+                    <span class="text-slate-500 block">ระยะเดิน</span>
+                    <span id="displayMoveRange" class="font-bold text-slateink">รอระบุ</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="inputBaseHp" class="block text-xs font-bold text-slate-700 mb-1">Base HP (ฐานขุนพล)</label>
+                <input id="inputBaseHp" type="number" min="0" step="10" value="0" class="w-full rounded-xl bg-white border border-[#cbbd9f] px-3 py-2 text-sm font-bold tabular-nums focus:outline-none focus:border-brass" />
+              </div>
+              <div>
+                <label for="inputBaseAtk" class="block text-xs font-bold text-slate-700 mb-1">Base ATK (ฐานขุนพล)</label>
+                <input id="inputBaseAtk" type="number" min="0" step="1" value="0" class="w-full rounded-xl bg-white border border-[#cbbd9f] px-3 py-2 text-sm font-bold tabular-nums focus:outline-none focus:border-brass" />
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-parchment2/90 border border-[#ddd1b8] p-3 text-xs space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-slateink" id="displayGeneralMeta">เกรงเจ็บ • ทหารโล่ค้อน • ช่องกลยุทธ์ 3</span>
+                <span class="font-bold text-crimson tabular-nums" id="displayCardBonus">การ์ด HP +320 | ATK +6</span>
+              </div>
+              <p id="displayGeneralSkillDesc" class="text-slate-600 leading-relaxed"></p>
+              <label class="pt-1 flex items-center gap-2 font-semibold text-slate-800 cursor-pointer">
+                <input id="toggleTurn1Skill" type="checkbox" checked class="rounded border-slate-400 text-jade focus:ring-jade" />
+                <span>เปิดใช้งานเอฟเฟกต์เทิร์นแรก (หัก HP 20%, โล่ 38% ×31, ATK +10%)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 3 Tactics Slots -->
+          <div class="card-tactical rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-[#e2d8c3] pb-3">
+              <div>
+                <h2 class="text-base font-extrabold text-slateink">กลยุทธ์ 3 ช่อง (Tactics)</h2>
+                <p class="text-xs text-slate-500">เลือกหมวด 2.1–2.4, กลยุทธ์, Tier (1–3) และ Stack (1–3)</p>
+              </div>
+            </div>
+            <div id="tacticSlotsContainer" class="space-y-3"></div>
+          </div>
+
+          <!-- Optional Equipment & Policy -->
+          <div class="card-tactical rounded-2xl p-4 sm:p-5 space-y-3">
+            <h2 class="text-base font-extrabold text-slateink border-b border-[#e2d8c3] pb-2">
+              อุปกรณ์ &amp; นโยบาย (เสริม)
+            </h2>
+            <div>
+              <label for="selectEquipGeneral" class="block text-xs font-bold text-slate-700 mb-1">3.1 อุปกรณ์ทั่วไป</label>
+              <select id="selectEquipGeneral" class="w-full rounded-xl bg-white border border-[#cbbd9f] px-3 py-2 text-sm focus:outline-none focus:border-brass"></select>
+            </div>
+            <div>
+              <label for="selectEquipExclusive" class="block text-xs font-bold text-slate-700 mb-1">3.2 อุปกรณ์เฉพาะ</label>
+              <select id="selectEquipExclusive" class="w-full rounded-xl bg-white border border-[#cbbd9f] px-3 py-2 text-sm focus:outline-none focus:border-brass"></select>
+            </div>
+            <div>
+              <label for="selectPolicy" class="block text-xs font-bold text-slate-700 mb-1">4. นโยบาย</label>
+              <select id="selectPolicy" class="w-full rounded-xl bg-white border border-[#cbbd9f] px-3 py-2 text-sm focus:outline-none focus:border-brass"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: KPIs, Formula Breakdown & Build Comparison -->
+        <div class="xl:col-span-7 space-y-5">
+          <!-- KPI Grid -->
+          <div class="card-tactical rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2d8c3] pb-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-slateink">สรุปค่าสเตตัส (Pre-Battle &amp; Turn 1)</h2>
+                <p class="text-xs text-slate-500">คำนวณอัตโนมัติตามโหมดสูตรและการปัดเศษ</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select id="formulaModeSelect" class="rounded-lg bg-white border border-[#cbbd9f] px-2.5 py-1.5 font-semibold">
+                  <option value="additive">% บวกรวม (Additive)</option>
+                  <option value="multiplicative">% คูณซ้อน (Multiplicative)</option>
+                </select>
+                <select id="roundingModeSelect" class="rounded-lg bg-white border border-[#cbbd9f] px-2.5 py-1.5 font-semibold">
+                  <option value="floor">ปัดลง (floor)</option>
+                  <option value="round">ปัดปกติ (round)</option>
+                  <option value="ceil">ปัดขึ้น (ceil)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 tabular-nums">
+              <div class="rounded-xl bg-white border border-[#dfd5c0] p-3">
+                <div class="text-[11px] font-semibold text-slate-500">Pre-Battle Max HP</div>
+                <div id="kpiPreHp" class="text-xl font-extrabold text-crimson mt-1">320</div>
+              </div>
+              <div class="rounded-xl bg-white border border-[#dfd5c0] p-3">
+                <div class="text-[11px] font-semibold text-slate-500">Pre-Battle ATK</div>
+                <div id="kpiPreAtk" class="text-xl font-extrabold text-slateink mt-1">6</div>
+              </div>
+              <div class="rounded-xl bg-white border border-[#dfd5c0] p-3">
+                <div class="text-[11px] font-semibold text-slate-500">Turn 1 HP (-20%)</div>
+                <div id="kpiTurn1Hp" class="text-xl font-extrabold text-slate-800 mt-1">256</div>
+              </div>
+              <div class="rounded-xl bg-white border border-[#dfd5c0] p-3">
+                <div class="text-[11px] font-semibold text-slate-500">โล่ต่อตัว (38%)</div>
+                <div id="kpiUnitShield" class="text-xl font-extrabold text-jade mt-1">121</div>
+              </div>
+              <div class="rounded-xl bg-white border border-[#dfd5c0] p-3 col-span-2 sm:col-span-1">
+                <div class="text-[11px] font-semibold text-slate-500">โล่รวมทีม (×31)</div>
+                <div id="kpiTeamShield" class="text-xl font-extrabold text-blue-700 mt-1">3,751</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+              <div class="rounded-xl bg-parchment2 border border-[#d9ceb7] p-3">
+                <div class="text-[11px] font-semibold text-slate-600">Turn 1 ATK (+10%)</div>
+                <div id="kpiTurn1Atk" class="text-lg font-extrabold text-amber-800 mt-0.5">6</div>
+              </div>
+              <div class="rounded-xl bg-parchment2 border border-[#d9ceb7] p-3">
+                <div class="text-[11px] font-semibold text-slate-600">ดาเมจสร้างเพิ่ม</div>
+                <div id="kpiDmgDealt" class="text-lg font-extrabold text-crimson mt-0.5">0%</div>
+              </div>
+              <div class="rounded-xl bg-parchment2 border border-[#d9ceb7] p-3">
+                <div class="text-[11px] font-semibold text-slate-600">ลดดาเมจได้รับ</div>
+                <div id="kpiDmgTaken" class="text-lg font-extrabold text-blue-700 mt-0.5">0%</div>
+              </div>
+              <div class="rounded-xl bg-parchment2 border border-[#d9ceb7] p-3">
+                <div class="text-[11px] font-semibold text-slate-600">ฟื้นฟู HP / เทิร์น</div>
+                <div id="kpiHpRegen" class="text-lg font-extrabold text-jade mt-0.5">0</div>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-amber-50 border border-amber-300/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-bold text-amber-950">โอกาสคง Rage หลังปล่อยสกิล:</span>
+              <span id="kpiRageKeep" class="font-extrabold text-amber-800 tabular-nums">0%</span>
+            </div>
+          </div>
+
+          <!-- Formula Breakdown Table -->
+          <div class="card-tactical rounded-2xl p-4 sm:p-5 space-y-3">
+            <h2 class="text-base font-extrabold text-slateink">ตารางแจกแจงสูตรคำนวณ (Formula Breakdown)</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs sm:text-sm border-collapse tabular-nums">
+                <thead>
+                  <tr class="bg-slateink text-slate-100 text-left">
+                    <th class="py-2.5 px-3 rounded-tl-lg">รายการ</th>
+                    <th class="py-2.5 px-3">สมการ / แหล่งที่มา</th>
+                    <th class="py-2.5 px-3 text-right rounded-tr-lg">ผลลัพธ์</th>
+                  </tr>
+                </thead>
+                <tbody id="formulaBreakdownBody" class="divide-y divide-[#e2d8c3] bg-white"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Build Comparison -->
+          <div class="card-tactical rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-slateink">เปรียบเทียบบิลด์ (Build Comparison)</h2>
+                <p class="text-xs text-slate-500">บันทึกบิลด์ปัจจุบันเพื่อเทียบกับเพื่อนหรือเซตอื่น</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="buildNameInput" type="text" placeholder="ชื่อบิลด์ เช่น สายโล่หนา" class="rounded-lg bg-white border border-[#cbbd9f] px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:border-brass" />
+                <button id="btnSaveBuild" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-jade hover:bg-teal-800 text-white transition shrink-0">
+                  + บันทึกบิลด์
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs border-collapse tabular-nums">
+                <thead>
+                  <tr class="bg-parchment2 text-slateink border-y border-[#d6cbb4] text-left">
+                    <th class="py-2 px-2.5">ชื่อบิลด์</th>
+                    <th class="py-2 px-2.5 text-right">Max HP</th>
+                    <th class="py-2 px-2.5 text-right">Turn 1 HP</th>
+                    <th class="py-2 px-2.5 text-right">โล่รวมทีม</th>
+                    <th class="py-2 px-2.5 text-right">Turn 1 ATK</th>
+                    <th class="py-2 px-2.5 text-center">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="buildComparisonBody" class="divide-y divide-[#e8e0cf] bg-white"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: DATABASE BROWSER & EDITOR ==================== -->
+    <section id="viewDb" class="hidden card-tactical rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2d8c3] pb-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slateink">Database Browser &amp; Editor</h2>
+          <p class="text-xs text-slate-500">เรียงลำดับตามโครงสร้าง Google Sheets • เพิ่ม/แก้ไขในเครื่อง และ Export CSV สำหรับวางกลับชีต</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnExportActiveCsv" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slateink hover:bg-slate-800 text-white transition">
+            Export CSV แท็บนี้
+          </button>
+        </div>
+      </div>
+
+      <!-- Strictly ordered DB tabs -->
+      <div id="dbTabsBar" class="flex flex-wrap gap-1.5"></div>
+
+      <!-- Add Row Form -->
+      <form id="dbAddRowForm" class="rounded-xl bg-parchment2/80 border border-[#d6cbb4] p-3.5 space-y-3">
+        <div class="text-xs font-extrabold text-slateink" id="dbFormTitle">เพิ่มแถวข้อมูลใหม่</div>
+        <div id="dbFormFields" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+        <div class="flex justify-end">
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">
+            + เพิ่มลงแท็บนี้
+          </button>
+        </div>
+      </form>
+
+      <!-- Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse tabular-nums">
+          <thead id="dbTableHead" class="bg-slateink text-slate-100 text-left"></thead>
+          <tbody id="dbTableBody" class="divide-y divide-[#e2d8c3] bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'nta_shared_db_v1';
+    const BUILDS_KEY = 'nta_saved_builds_v1';
+    const SHEET_META_KEY = 'nta_sheet_sync_v1';
+
+    const DB_TAB_ORDER = [
+      { key: 'generals', label: '1. ขุนพล', sheetName: '1_ขุนพล' },
+      { key: 'tactics_basic', label: '2.1 กลยุทธ์ขั้นต้น', sheetName: '2.1_กลยุทธ์ขั้นต้น' },
+      { key: 'tactics_mid', label: '2.2 กลยุทธ์ขั้นกลาง', sheetName: '2.2_กลยุทธ์ขั้นกลาง' },
+      { key: 'tactics_adv1', label: '2.3 กลยุทธ์ขั้นสูง1', sheetName: '2.3_กลยุทธ์ขั้นสูง1' },
+      { key: 'tactics_adv2', label: '2.4 กลยุทธ์ขั้นสูง2', sheetName: '2.4_กลยุทธ์ขั้นสูง2' },
+      { key: 'equip_general', label: '3.1 อุปกรณ์ทั่วไป', sheetName: '3.1_อุปกรณ์ทั่วไป' },
+      { key: 'equip_exclusive', label: '3.2 อุปกรณ์เฉพาะ', sheetName: '3.2_อุปกรณ์เฉพาะ' },
+      { key: 'policies', label: '4. นโยบาย', sheetName: '4_นโยบาย' },
+    ];
+
+    const SEED_DB = {
+      generals: [
+        {
+          id: 'gen_uykai_kungfu_lv2',
+          general_name: 'อุยกาย (กงฟู)',
+          form_name: 'เกรงเจ็บ',
+          unit_type: 'ทหารโล่ค้อน',
+          tier_level: 2,
+          attack_range: 'รอระบุ',
+          move_range: 'รอระบุ',
+          base_hp: 0,
+          base_atk: 0,
+          flat_hp: 320,
+          flat_atk: 6,
+          tactic_slots: 3,
+          hp_cost_pct: 20,
+          shield_pct: 38,
+          shield_targets: 31,
+          atk_buff_pct: 10,
+          skill_desc: 'เมื่อเทิร์นแรกเริ่มขึ้น หักใช้ HP 20% ของค่า HP สูงสุดของตนเอง ร่ายโล่คุ้มเท่ากับ 38% ให้ทัพฝ่ายมิตร 30 คนที่ใกล้ที่สุดและตนเอง และเพิ่ม ATK 10% จนจบการต่อสู้',
+          avatar_data: ''
+        }
+      ],
+      tactics_basic: [
+        { id: 'tb_rage', name: 'คง Rage หลังปล่อยสกิล', unit_type: 'ทหารโล่ค้อน', effect_type: 'rage_keep_chance', v1: 40, v2: 40, v3: 40, max_stack: 1, desc: 'มีโอกาส 40% คง Rage 1 ไว้' },
+        { id: 'tb_atk_flat', name: 'ATK บวกตรง', unit_type: 'ทหารโล่ค้อน', effect_type: 'flat_atk', v1: 2, v2: 4, v3: 6, max_stack: 3, desc: 'ทหารโล่ค้อน ATK +[2/4/6]' },
+        { id: 'tb_hp_flat', name: 'HP บวกตรง', unit_type: 'ทหารโล่ค้อน', effect_type: 'flat_hp', v1: 20, v2: 40, v3: 60, max_stack: 3, desc: 'ทหารโล่ค้อน ค่า HP +[20/40/60]' },
+        { id: 'tb_atk_pct', name: 'ATK เปอร์เซ็นต์', unit_type: 'ทหารโล่ค้อน', effect_type: 'pct_atk', v1: 5, v2: 10, v3: 15, max_stack: 3, desc: 'ทหารโล่ค้อน ATK +[5/10/15]%' },
+        { id: 'tb_hp_pct', name: 'HP เปอร์เซ็นต์', unit_type: 'ทหารโล่ค้อน', effect_type: 'pct_hp', v1: 5, v2: 10, v3: 15, max_stack: 3, desc: 'ทหารโล่ค้อน ค่า HP +[5/10/15]%' },
+        { id: 'tb_dmg_dealt', name: 'ดาเมจสร้างเพิ่มขึ้น', unit_type: 'ทหารโล่ค้อน', effect_type: 'dmg_dealt_pct', v1: 5, v2: 10, v3: 15, max_stack: 3, desc: 'ดาเมจที่สร้างเพิ่มขึ้น [5/10/15]%' },
+        { id: 'tb_dmg_taken', name: 'ดาเมจได้รับลดลง', unit_type: 'ทหารโล่ค้อน', effect_type: 'dmg_taken_pct', v1: 5, v2: 10, v3: 15, max_stack: 3, desc: 'ดาเมจที่ได้รับลดลง [5/10/15]%' },
+        { id: 'tb_hp_regen', name: 'ฟื้นฟู HP ต่อเทิร์น', unit_type: 'ทหารโล่ค้อน', effect_type: 'hp_regen_turn', v1: 2, v2: 4, v3: 6, max_stack: 3, desc: 'ฟื้นฟู HP [2/4/6] ต่อเทิร์น' },
+      ],
+      tactics_mid: [],
+      tactics_adv1: [],
+      tactics_adv2: [],
+      equip_general: [],
+      equip_exclusive: [],
+      policies: [],
+    };
+
+    let db = loadDb();
+    let builds = loadBuilds();
+    let activeDbTab = 'generals';
+
+    let calcState = {
+      generalId: db.generals[0]?.id || '',
+      baseHp: db.generals[0]?.base_hp ?? 0,
+      baseAtk: db.generals[0]?.base_atk ?? 0,
+      turn1Skill: true,
+      formulaMode: 'additive',
+      roundingMode: 'floor',
+      slots: [
+        { category: 'tactics_basic', tacticId: 'tb_hp_flat', tier: 1, stack: 1 },
+        { category: 'tactics_basic', tacticId: 'tb_dmg_taken', tier: 1, stack: 1 },
+        { category: 'tactics_basic', tacticId: '', tier: 1, stack: 1 },
+      ],
+      equipGeneralId: '',
+      equipExclusiveId: '',
+      policyId: '',
+    };
+
+    function loadDb() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(SEED_DB);
+        const parsed = JSON.parse(raw);
+        const merged = structuredClone(SEED_DB);
+        for (const tab of DB_TAB_ORDER) {
+          if (Array.isArray(parsed[tab.key])) merged[tab.key] = parsed[tab.key];
+        }
+        return merged;
+      } catch {
+        return structuredClone(SEED_DB);
+      }
+    }
+
+    function saveDb() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function loadBuilds() {
+      try {
+        return JSON.parse(localStorage.getItem(BUILDS_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveBuilds() {
+      localStorage.setItem(BUILDS_KEY, JSON.stringify(builds));
+    }
+
+    function showFeedback(message, type = 'info') {
+      const banner = document.getElementById('feedbackBanner');
+      const text = document.getElementById('feedbackText');
+      banner.className = 'rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-3 ' + (
+        type === 'error'
+          ? 'bg-rose-50 border-rose-300 text-rose-900'
+          : type === 'success'
+            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+            : 'bg-amber-50 border-amber-300 text-amber-950'
+      );
+      text.textContent = message;
+      banner.classList.remove('hidden');
+    }
+
+    function roundVal(n) {
+      if (calcState.roundingMode === 'round') return Math.round(n);
+      if (calcState.roundingMode === 'ceil') return Math.ceil(n);
+      return Math.floor(n);
+    }
+
+    function fmt(n) {
+      return Number(n || 0).toLocaleString('th-TH');
+    }
+
+    function extractSpreadsheetId(input) {
+      const trimmed = (input || '').trim();
+      const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      return match ? match[1] : trimmed;
+    }
+
+    // Simple RFC4180 CSV parser
+    function parseCsv(text) {
+      const rows = [];
+      let row = [];
+      let cell = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { cell += '"'; i++; }
+          else if (ch === '"') inQuotes = false;
+          else cell += ch;
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+          else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && next === '\n') i++;
+            row.push(cell.trim());
+            if (row.some(c => c !== '')) rows.push(row);
+            row = [];
+            cell = '';
+          } else cell += ch;
+        }
+      }
+      if (cell.length || row.length) {
+        row.push(cell.trim());
+        if (row.some(c => c !== '')) rows.push(row);
+      }
+      if (rows.length < 2) return [];
+      const headers = rows[0].map(h => h.toLowerCase().replace(/\s+/g, '_'));
+      return rows.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = r[idx] ?? ''; });
+        return obj;
+      });
+    }
+
+    async function syncFromGoogleSheets() {
+      const sheetId = extractSpreadsheetId(document.getElementById('sheetUrlInput').value);
+      if (!sheetId) {
+        showFeedback('กรุณาวางลิงก์ Google Sheets หรือ Spreadsheet ID ก่อนครับ', 'error');
+        return;
+      }
+
+      const badge = document.getElementById('syncStatusBadge');
+      badge.textContent = 'กำลังซิงก์...';
+      let syncedTabs = 0;
+      const nextDb = structuredClone(db);
+
+      for (const tab of DB_TAB_ORDER) {
+        const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab.sheetName)}`;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const csv = await res.text();
+          if (csv.trim().startsWith('<!DOCTYPE') || csv.includes('google-visualization')) continue;
+          const parsedRows = parseCsv(csv);
+          if (!parsedRows.length) continue;
+
+          if (tab.key === 'generals') {
+            nextDb.generals = parsedRows.map((r, i) => ({
+              id: r.id || `gen_${i + 1}`,
+              general_name: r.general_name || r.name || `ขุนพล ${i + 1}`,
+              form_name: r.form_name || '',
+              unit_type: r.unit_type || '',
+              tier_level: Number(r.tier_level || 1),
+              attack_range: r.attack_range || 'รอระบุ',
+              move_range: r.move_range || 'รอระบุ',
+              base_hp: Number(r.base_hp || 0),
+              base_atk: Number(r.base_atk || 0),
+              flat_hp: Number(r.flat_hp || 0),
+              flat_atk: Number(r.flat_atk || 0),
+              tactic_slots: Number(r.tactic_slots || 3),
+              hp_cost_pct: Number(r.hp_cost_pct || 0),
+              shield_pct: Number(r.shield_pct || 0),
+              shield_targets: Number(r.shield_targets || 1),
+              atk_buff_pct: Number(r.atk_buff_pct || 0),
+              skill_desc: r.skill_desc || '',
+              avatar_data: ''
+            }));
+          } else if (tab.key.startsWith('tactics_')) {
+            nextDb[tab.key] = parsedRows.map((r, i) => ({
+              id: r.id || `${tab.key}_${i + 1}`,
+              name: r.name || `กลยุทธ์ ${i + 1}`,
+              unit_type: r.unit_type || 'ทั่วไป',
+              effect_type: r.effect_type || 'flat_atk',
+              v1: Number(r.v1 || 0),
+              v2: Number(r.v2 || r.v1 || 0),
+              v3: Number(r.v3 || r.v2 || r.v1 || 0),
+              max_stack: Number(r.max_stack || 3),
+              desc: r.desc || ''
+            }));
+          } else if (tab.key.startsWith('equip_')) {
+            nextDb[tab.key] = parsedRows.map((r, i) => ({
+              id: r.id || `${tab.key}_${i + 1}`,
+              name: r.name || `อุปกรณ์ ${i + 1}`,
+              flat_hp: Number(r.flat_hp || 0),
+              flat_atk: Number(r.flat_atk || 0),
+              pct_hp: Number(r.pct_hp || 0),
+              pct_atk: Number(r.pct_atk || 0),
+              dmg_dealt_pct: Number(r.dmg_dealt_pct || 0),
+              dmg_taken_pct: Number(r.dmg_taken_pct || 0),
+              desc: r.desc || ''
+            }));
+          } else if (tab.key === 'policies') {
+            nextDb.policies = parsedRows.map((r, i) => ({
+              id: r.id || `pol_${i + 1}`,
+              name: r.name || `นโยบาย ${i + 1}`,
+              flat_hp: Number(r.flat_hp || 0),
+              flat_atk: Number(r.flat_atk || 0),
+              pct_hp: Number(r.pct_hp || 0),
+              pct_atk: Number(r.pct_atk || 0),
+              dmg_dealt_pct: Number(r.dmg_dealt_pct || 0),
+              dmg_taken_pct: Number(r.dmg_taken_pct || 0),
+              desc: r.desc || ''
+            }));
+          }
+          syncedTabs++;
+        } catch {
+          // Fallback silently to cached/seed data for restricted or missing tabs
+        }
+      }
+
+      if (syncedTabs > 0) {
+        db = nextDb;
+        saveDb();
+        const nowStr = new Date().toLocaleString('th-TH');
+        localStorage.setItem(SHEET_META_KEY, JSON.stringify({ sheetId, lastSync: nowStr, syncedTabs }));
+        badge.textContent = `ซิงก์แล้ว (${syncedTabs}/8 แท็บ)`;
+        document.getElementById('lastSyncInfo').textContent = `ซิงก์ล่าสุด: ${nowStr} (${syncedTabs} แท็บ)`;
+        populateSelectors();
+        renderTacticSlots();
+        renderCalculator();
+        renderDbEditor();
+        showFeedback(`ซิงก์ข้อมูลจาก Google Sheets สำเร็จ ${syncedTabs} แท็บ และบันทึกแคชในเครื่องแล้ว`, 'success');
+      } else {
+        badge.textContent = 'ใช้แคชในเครื่อง';
+        showFeedback('ไม่สามารถดึง CSV สดจาก Google Sheets ได้ (อาจยังไม่ได้ตั้งค่าแชร์แบบ Anyone with the link) จึงใช้ข้อมูลแคช/Seed ในเครื่องแทน', 'info');
+      }
+    }
+
+    function populateSelectors() {
+      const genSelect = document.getElementById('selectGeneral');
+      genSelect.innerHTML = db.generals.map(g =>
+        `<option value="${g.id}">${g.general_name} — ${g.form_name} (ระดับ ${g.tier_level})</option>`
+      ).join('');
+      if (!db.generals.some(g => g.id === calcState.generalId) && db.generals[0]) {
+        calcState.generalId = db.generals[0].id;
+      }
+      genSelect.value = calcState.generalId;
+
+      const fillBonusSelect = (elId, rows, emptyLabel) => {
+        const el = document.getElementById(elId);
+        el.innerHTML = `<option value="">${emptyLabel}</option>` + rows.map(r =>
+          `<option value="${r.id}">${r.name}</option>`
+        ).join('');
+      };
+      fillBonusSelect('selectEquipGeneral', db.equip_general, '-- ไม่สวมอุปกรณ์ทั่วไป --');
+      fillBonusSelect('selectEquipExclusive', db.equip_exclusive, '-- ไม่สวมอุปกรณ์เฉพาะ --');
+      fillBonusSelect('selectPolicy', db.policies, '-- ไม่ใช้นโยบาย --');
+    }
+
+    function renderTacticSlots() {
+      const container = document.getElementById('tacticSlotsContainer');
+      const rankOptions = [
+        { key: 'tactics_basic', label: '2.1 ขั้นต้น' },
+        { key: 'tactics_mid', label: '2.2 ขั้นกลาง' },
+        { key: 'tactics_adv1', label: '2.3 ขั้นสูง1' },
+        { key: 'tactics_adv2', label: '2.4 ขั้นสูง2' },
+      ];
+
+      container.innerHTML = calcState.slots.map((slot, idx) => {
+        const list = db[slot.category] || [];
+        const selectedTactic = list.find(t => t.id === slot.tacticId);
+        const maxStack = selectedTactic ? Math.min(3, Number(selectedTactic.max_stack || 3)) : 3;
+        if (slot.stack > maxStack) slot.stack = maxStack;
+
+        return `
+          <div class="rounded-xl bg-parchment2/75 border border-[#d6cbb4] p-3 space-y-2.5">
+            <div class="flex items-center justify-between text-xs font-bold text-slateink">
+              <span>ช่องกลยุทธ์ที่ ${idx + 1}</span>
+              <span class="text-slate-500">${selectedTactic ? `Max Stack: ${maxStack}` : 'ว่าง'}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select data-slot="${idx}" data-field="category" class="slot-ctrl rounded-lg bg-white border border-[#cbbd9f] px-2.5 py-1.5 text-xs font-semibold">
+                ${rankOptions.map(o => `<option value="${o.key}" ${slot.category === o.key ? 'selected' : ''}>${o.label}</option>`).join('')}
+              </select>
+              <select data-slot="${idx}" data-field="tacticId" class="slot-ctrl rounded-lg bg-white border border-[#cbbd9f] px-2.5 py-1.5 text-xs font-semibold">
+                <option value="">-- ไม่เลือกกลยุทธ์ --</option>
+                ${list.map(t => `<option value="${t.id}" ${slot.tacticId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-xs text-slate-600 flex items-center justify-between bg-white rounded-lg border border-[#dfd5c0] px-2.5 py-1.5">
+                <span>Tier</span>
+                <select data-slot="${idx}" data-field="tier" class="slot-ctrl font-bold text-slateink bg-transparent focus:outline-none">
+                  <option value="1" ${slot.tier === 1 ? 'selected' : ''}>ขั้น 1</option>
+                  <option value="2" ${slot.tier === 2 ? 'selected' : ''}>ขั้น 2</option>
+                  <option value="3" ${slot.tier === 3 ? 'selected' : ''}>ขั้น 3</option>
+                </select>
+              </label>
+              <label class="text-xs text-slate-600 flex items-center justify-between bg-white rounded-lg border border-[#dfd5c0] px-2.5 py-1.5">
+                <span>Stack</span>
+                <select data-slot="${idx}" data-field="stack" class="slot-ctrl font-bold text-slateink bg-transparent focus:outline-none">
+                  ${[1, 2, 3].map(s => `<option value="${s}" ${slot.stack === s ? 'selected' : ''} ${s > maxStack ? 'disabled' : ''}>×${s}</option>`).join('')}
+                </select>
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.slot-ctrl').forEach(el => {
+        el.addEventListener('change', (e) => {
+          const idx = Number(e.target.dataset.slot);
+          const field = e.target.dataset.field;
+          const slot = calcState.slots[idx];
+          if (field === 'category') {
+            slot.category = e.target.value;
+            slot.tacticId = '';
+            renderTacticSlots();
+          } else if (field === 'tacticId') {
+            slot.tacticId = e.target.value;
+            renderTacticSlots();
+          } else if (field === 'tier') {
+            slot.tier = Number(e.target.value);
+          } else if (field === 'stack') {
+            slot.stack = Number(e.target.value);
+          }
+          renderCalculator();
+        });
+      });
+    }
+
+    function computeStats() {
+      const gen = db.generals.find(g => g.id === calcState.generalId) || SEED_DB.generals[0];
+      const bonusSources = [
+        db.equip_general.find(e => e.id === calcState.equipGeneralId),
+        db.equip_exclusive.find(e => e.id === calcState.equipExclusiveId),
+        db.policies.find(p => p.id === calcState.policyId),
+      ].filter(Boolean);
+
+      let flatHpAdd = (gen.flat_hp || 0) + bonusSources.reduce((s, b) => s + Number(b.flat_hp || 0), 0);
+      let flatAtkAdd = (gen.flat_atk || 0) + bonusSources.reduce((s, b) => s + Number(b.flat_atk || 0), 0);
+      const pctHpList = bonusSources.map(b => Number(b.pct_hp || 0)).filter(v => v > 0);
+      const pctAtkList = bonusSources.map(b => Number(b.pct_atk || 0)).filter(v => v > 0);
+      let dmgDealtPct = bonusSources.reduce((s, b) => s + Number(b.dmg_dealt_pct || 0), 0);
+      let dmgTakenPct = bonusSources.reduce((s, b) => s + Number(b.dmg_taken_pct || 0), 0);
+      let hpRegen = 0;
+      let rageKeepChance = 0;
+
+      calcState.slots.forEach(slot => {
+        if (!slot.tacticId) return;
+        const t = (db[slot.category] || []).find(item => item.id === slot.tacticId);
+        if (!t) return;
+        const baseVal = slot.tier === 1 ? Number(t.v1 || 0) : slot.tier === 2 ? Number(t.v2 || 0) : Number(t.v3 || 0);
+        const effVal = baseVal * Number(slot.stack || 1);
+        if (t.effect_type === 'flat_hp') flatHpAdd += effVal;
+        else if (t.effect_type === 'flat_atk') flatAtkAdd += effVal;
+        else if (t.effect_type === 'pct_hp') pctHpList.push(effVal);
+        else if (t.effect_type === 'pct_atk') pctAtkList.push(effVal);
+        else if (t.effect_type === 'dmg_dealt_pct') dmgDealtPct += effVal;
+        else if (t.effect_type === 'dmg_taken_pct') dmgTakenPct += effVal;
+        else if (t.effect_type === 'hp_regen_turn') hpRegen += effVal;
+        else if (t.effect_type === 'rage_keep_chance') rageKeepChance = Math.max(rageKeepChance, baseVal);
+      });
+
+      const baseHpTotal = Number(calcState.baseHp || 0) + flatHpAdd;
+      const baseAtkTotal = Number(calcState.baseAtk || 0) + flatAtkAdd;
+
+      const applyPct = (base, list) => {
+        if (!list.length) return base;
+        if (calcState.formulaMode === 'multiplicative') {
+          return list.reduce((acc, p) => acc * (1 + p / 100), base);
+        }
+        return base * (1 + list.reduce((a, b) => a + b, 0) / 100);
+      };
+
+      const preHp = roundVal(applyPct(baseHpTotal, pctHpList));
+      const preAtk = roundVal(applyPct(baseAtkTotal, pctAtkList));
+
+      const hpCostPct = calcState.turn1Skill ? Number(gen.hp_cost_pct || 0) : 0;
+      const shieldPct = calcState.turn1Skill ? Number(gen.shield_pct || 0) : 0;
+      const shieldTargets = Number(gen.shield_targets || 31);
+      const atkBuffPct = calcState.turn1Skill ? Number(gen.atk_buff_pct || 0) : 0;
+
+      const turn1Hp = roundVal(preHp * (1 - hpCostPct / 100));
+      const unitShield = roundVal(preHp * (shieldPct / 100));
+      const teamShield = roundVal(unitShield * shieldTargets);
+      const turn1Atk = roundVal(applyPct(preAtk, atkBuffPct ? [atkBuffPct] : []));
+
+      return {
+        gen, baseHpTotal, baseAtkTotal, pctHpList, pctAtkList,
+        preHp, preAtk, turn1Hp, unitShield, teamShield, turn1Atk,
+        dmgDealtPct, dmgTakenPct, hpRegen, rageKeepChance, hpCostPct, shieldPct, shieldTargets, atkBuffPct
+      };
+    }
+
+    function renderCalculator() {
+      const r = computeStats();
+      document.getElementById('charTierBadge').textContent = `ระดับ ${r.gen.tier_level}`;
+      document.getElementById('displayAttackRange').textContent = r.gen.attack_range || 'รอระบุ';
+      document.getElementById('displayMoveRange').textContent = r.gen.move_range || 'รอระบุ';
+      document.getElementById('displayGeneralMeta').textContent = `${r.gen.form_name} • ${r.gen.unit_type} • ช่องกลยุทธ์ ${r.gen.tactic_slots}`;
+      document.getElementById('displayCardBonus').textContent = `การ์ด HP +${fmt(r.gen.flat_hp)} | ATK +${fmt(r.gen.flat_atk)}`;
+      document.getElementById('displayGeneralSkillDesc').textContent = r.gen.skill_desc || '';
+
+      const img = document.getElementById('avatarPreview');
+      const ph = document.getElementById('avatarPlaceholder');
+      if (r.gen.avatar_data) {
+        img.src = r.gen.avatar_data;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+
+      document.getElementById('kpiPreHp').textContent = fmt(r.preHp);
+      document.getElementById('kpiPreAtk').textContent = fmt(r.preAtk);
+      document.getElementById('kpiTurn1Hp').textContent = fmt(r.turn1Hp);
+      document.getElementById('kpiUnitShield').textContent = fmt(r.unitShield);
+      document.getElementById('kpiTeamShield').textContent = fmt(r.teamShield);
+      document.getElementById('kpiTurn1Atk').textContent = fmt(r.turn1Atk);
+      document.getElementById('kpiDmgDealt').textContent = `${fmt(r.dmgDealtPct)}%`;
+      document.getElementById('kpiDmgTaken').textContent = `${fmt(r.dmgTakenPct)}%`;
+      document.getElementById('kpiHpRegen').textContent = fmt(r.hpRegen);
+      document.getElementById('kpiRageKeep').textContent = `${fmt(r.rageKeepChance)}%`;
+
+      const rows = [
+        ['ฐาน HP รวมบวกตรง', `Base ${fmt(calcState.baseHp)} + การ์ด/กลยุทธ์/โบนัส`, fmt(r.baseHpTotal)],
+        ['Pre-Battle Max HP', `applyPct(${fmt(r.baseHpTotal)}, [${r.pctHpList.join(', ')}])`, fmt(r.preHp)],
+        ['Turn 1 HP คงเหลือ', `${fmt(r.preHp)} × (1 - ${r.hpCostPct}%)`, fmt(r.turn1Hp)],
+        ['โล่คุ้มกันต่อตัว', `${fmt(r.preHp)} × ${r.shieldPct}%`, fmt(r.unitShield)],
+        ['โล่รวมทั้งทีม', `${fmt(r.unitShield)} × ${r.shieldTargets} เป้าหมาย`, fmt(r.teamShield)],
+        ['Pre-Battle ATK', `applyPct(${fmt(calcState.baseAtk)} + ${fmt(r.baseAtkTotal - calcState.baseAtk)}, [${r.pctAtkList.join(', ')}])`, fmt(r.preAtk)],
+        ['Turn 1 Combat ATK', `${fmt(r.preAtk)} × (1 + ${r.atkBuffPct}%)`, fmt(r.turn1Atk)],
+      ];
+      document.getElementById('formulaBreakdownBody').innerHTML = rows.map(([label, eq, val]) =>
+        `<tr><td class="py-2 px-3 font-semibold">${label}</td><td class="py-2 px-3 text-slate-500 font-mono text-xs">${eq}</td><td class="py-2 px-3 text-right font-extrabold">${val}</td></tr>`
+      ).join('');
+
+      renderBuildsTable();
+    }
+
+    function renderBuildsTable() {
+      const body = document.getElementById('buildComparisonBody');
+      if (!builds.length) {
+        body.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-500">ยังไม่มีบิลด์ที่บันทึกไว้</td></tr>`;
+        return;
+      }
+      body.innerHTML = builds.map((b, i) => `
+        <tr>
+          <td class="py-2 px-2.5 font-bold">${b.name}</td>
+          <td class="py-2 px-2.5 text-right">${fmt(b.preHp)}</td>
+          <td class="py-2 px-2.5 text-right">${fmt(b.turn1Hp)}</td>
+          <td class="py-2 px-2.5 text-right text-blue-700 font-semibold">${fmt(b.teamShield)}</td>
+          <td class="py-2 px-2.5 text-right text-amber-800 font-semibold">${fmt(b.turn1Atk)}</td>
+          <td class="py-2 px-2.5 text-center space-x-1">
+            <button type="button" onclick="loadBuild(${i})" class="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 font-semibold">โหลด</button>
+            <button type="button" onclick="deleteBuild(${i})" class="px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold">ลบ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.loadBuild = function(i) {
+      const b = builds[i];
+      if (!b) return;
+      calcState = structuredClone(b.state);
+      document.getElementById('inputBaseHp').value = calcState.baseHp;
+      document.getElementById('inputBaseAtk').value = calcState.baseAtk;
+      document.getElementById('toggleTurn1Skill').checked = calcState.turn1Skill;
+      populateSelectors();
+      renderTacticSlots();
+      renderCalculator();
+      showFeedback(`โหลดบิลด์ "${b.name}" แล้ว`, 'success');
+    };
+
+    window.deleteBuild = function(i) {
+      builds.splice(i, 1);
+      saveBuilds();
+      renderBuildsTable();
+    };
+
+    const DB_SCHEMAS = {
+      generals: ['general_name', 'form_name', 'unit_type', 'tier_level', 'attack_range', 'move_range', 'base_hp', 'base_atk', 'flat_hp', 'flat_atk', 'hp_cost_pct', 'shield_pct', 'shield_targets', 'atk_buff_pct'],
+      tactics_basic: ['name', 'unit_type', 'effect_type', 'v1', 'v2', 'v3', 'max_stack', 'desc'],
+      tactics_mid: ['name', 'unit_type', 'effect_type', 'v1', 'v2', 'v3', 'max_stack', 'desc'],
+      tactics_adv1: ['name', 'unit_type', 'effect_type', 'v1', 'v2', 'v3', 'max_stack', 'desc'],
+      tactics_adv2: ['name', 'unit_type', 'effect_type', 'v1', 'v2', 'v3', 'max_stack', 'desc'],
+      equip_general: ['name', 'flat_hp', 'flat_atk', 'pct_hp', 'pct_atk', 'dmg_dealt_pct', 'dmg_taken_pct', 'desc'],
+      equip_exclusive: ['name', 'flat_hp', 'flat_atk', 'pct_hp', 'pct_atk', 'dmg_dealt_pct', 'dmg_taken_pct', 'desc'],
+      policies: ['name', 'flat_hp', 'flat_atk', 'pct_hp', 'pct_atk', 'dmg_dealt_pct', 'dmg_taken_pct', 'desc'],
+    };
+
+    function renderDbEditor() {
+      const bar = document.getElementById('dbTabsBar');
+      bar.innerHTML = DB_TAB_ORDER.map(t => `
+        <button type="button" data-dbtab="${t.key}" class="db-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+          t.key === activeDbTab
+            ? 'bg-slateink text-white border-slateink'
+            : 'bg-white text-slate-700 border-[#d6cbb4] hover:bg-parchment2'
+        }">${t.label} (${(db[t.key] || []).length})</button>
+      `).join('');
+
+      bar.querySelectorAll('.db-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeDbTab = btn.dataset.dbtab;
+          renderDbEditor();
+        });
+      });
+
+      const cols = DB_SCHEMAS[activeDbTab];
+      const currentTabMeta = DB_TAB_ORDER.find(t => t.key === activeDbTab);
+      document.getElementById('dbFormTitle').textContent = `เพิ่มแถวข้อมูลใหม่ใน ${currentTabMeta.label} (ชีต: ${currentTabMeta.sheetName})`;
+      document.getElementById('dbFormFields').innerHTML = cols.map(c =>
+        `<input name="${c}" type="text" placeholder="${c}" class="rounded-lg bg-white border border-[#cbbd9f] px-3 py-2 text-xs focus:outline-none focus:border-brass" />`
+      ).join('');
+
+      document.getElementById('dbTableHead').innerHTML = `<tr>${cols.map(c => `<th class="py-2 px-2.5">${c}</th>`).join('')}<th class="py-2 px-2.5 text-center">ลบ</th></tr>`;
+
+      const rows = db[activeDbTab] || [];
+      const body = document.getElementById('dbTableBody');
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="${cols.length + 1}" class="py-5 text-center text-slate-500">ยังไม่มีข้อมูลในแท็บนี้ สามารถเพิ่มด้านบนหรือ Sync จาก Google Sheets ได้</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = rows.map((row, rIdx) => `
+        <tr>
+          ${cols.map(c => `<td class="py-2 px-2.5 whitespace-nowrap">${row[c] ?? ''}</td>`).join('')}
+          <td class="py-2 px-2.5 text-center">
+            <button type="button" onclick="deleteDbRow('${activeDbTab}', ${rIdx})" class="px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold">ลบ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.deleteDbRow = function(tabKey, idx) {
+      db[tabKey].splice(idx, 1);
+      saveDb();
+      populateSelectors();
+      renderTacticSlots();
+      renderCalculator();
+      renderDbEditor();
+    };
+
+    // Events
+    document.getElementById('tabCalc').addEventListener('click', () => {
+      document.getElementById('viewCalc').classList.remove('hidden');
+      document.getElementById('viewDb').classList.add('hidden');
+      document.getElementById('tabCalc').className = 'mode-tab px-4 py-2 rounded-lg text-sm font-bold bg-slateink text-white shadow-sm transition';
+      document.getElementById('tabDb').className = 'mode-tab px-4 py-2 rounded-lg text-sm font-bold text-slate-700 hover:text-slate-950 transition';
+    });
+
+    document.getElementById('tabDb').addEventListener('click', () => {
+      document.getElementById('viewDb').classList.remove('hidden');
+      document.getElementById('viewCalc').classList.add('hidden');
+      document.getElementById('tabDb').className = 'mode-tab px-4 py-2 rounded-lg text-sm font-bold bg-slateink text-white shadow-sm transition';
+      document.getElementById('tabCalc').className = 'mode-tab px-4 py-2 rounded-lg text-sm font-bold text-slate-700 hover:text-slate-950 transition';
+      renderDbEditor();
+    });
+
+    document.getElementById('btnSyncNow').addEventListener('click', syncFromGoogleSheets);
+    document.getElementById('btnCloseFeedback').addEventListener('click', () => document.getElementById('feedbackBanner').classList.add('hidden'));
+
+    document.getElementById('btnCopySheetTemplate').addEventListener('click', () => {
+      const cols = DB_SCHEMAS[activeDbTab].join(',');
+      const ta = document.createElement('textarea');
+      ta.value = cols;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showFeedback(`คัดลอกหัวตาราง CSV ของแท็บ ${activeDbTab} แล้ว: ${cols}`, 'info');
+    });
+
+    document.getElementById('selectGeneral').addEventListener('change', (e) => {
+      calcState.generalId = e.target.value;
+      const g = db.generals.find(item => item.id === calcState.generalId);
+      if (g) {
+        calcState.baseHp = Number(g.base_hp || 0);
+        calcState.baseAtk = Number(g.base_atk || 0);
+        document.getElementById('inputBaseHp').value = calcState.baseHp;
+        document.getElementById('inputBaseAtk').value = calcState.baseAtk;
+      }
+      renderCalculator();
+    });
+
+    document.getElementById('inputBaseHp').addEventListener('input', (e) => { calcState.baseHp = Number(e.target.value || 0); renderCalculator(); });
+    document.getElementById('inputBaseAtk').addEventListener('input', (e) => { calcState.baseAtk = Number(e.target.value || 0); renderCalculator(); });
+    document.getElementById('toggleTurn1Skill').addEventListener('change', (e) => { calcState.turn1Skill = e.target.checked; renderCalculator(); });
+    document.getElementById('formulaModeSelect').addEventListener('change', (e) => { calcState.formulaMode = e.target.value; renderCalculator(); });
+    document.getElementById('roundingModeSelect').addEventListener('change', (e) => { calcState.roundingMode = e.target.value; renderCalculator(); });
+
+    ['selectEquipGeneral', 'selectEquipExclusive', 'selectPolicy'].forEach(id => {
+      document.getElementById(id).addEventListener('change', (e) => {
+        if (id === 'selectEquipGeneral') calcState.equipGeneralId = e.target.value;
+        if (id === 'selectEquipExclusive') calcState.equipExclusiveId = e.target.value;
+        if (id === 'selectPolicy') calcState.policyId = e.target.value;
+        renderCalculator();
+      });
+    });
+
+    document.getElementById('avatarUploadInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const g = db.generals.find(item => item.id === calcState.generalId);
+        if (g) {
+          g.avatar_data = String(reader.result || '');
+          saveDb();
+          renderCalculator();
+          showFeedback('อัปเดตรูปขุนพลลงแคชฐานข้อมูลแล้ว', 'success');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btnSaveBuild').addEventListener('click', () => {
+      const name = (document.getElementById('buildNameInput').value || '').trim() || `บิลด์ #${builds.length + 1}`;
+      const r = computeStats();
+      builds.unshift({
+        name,
+        preHp: r.preHp,
+        turn1Hp: r.turn1Hp,
+        teamShield: r.teamShield,
+        turn1Atk: r.turn1Atk,
+        state: structuredClone(calcState),
+      });
+      saveBuilds();
+      document.getElementById('buildNameInput').value = '';
+      renderBuildsTable();
+      showFeedback(`บันทึกบิลด์ "${name}" เรียบร้อย`, 'success');
+    });
+
+    document.getElementById('dbAddRowForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const cols = DB_SCHEMAS[activeDbTab];
+      const fd = new FormData(e.target);
+      const item = { id: `${activeDbTab}_${Date.now()}` };
+      cols.forEach(c => {
+        const val = String(fd.get(c) || '').trim();
+        item[c] = ['tier_level', 'base_hp', 'base_atk', 'flat_hp', 'flat_atk', 'hp_cost_pct', 'shield_pct', 'shield_targets', 'atk_buff_pct', 'v1', 'v2', 'v3', 'max_stack', 'pct_hp', 'pct_atk', 'dmg_dealt_pct', 'dmg_taken_pct'].includes(c)
+          ? Number(val || 0)
+          : val;
+      });
+      db[activeDbTab].push(item);
+      saveDb();
+      e.target.reset();
+      populateSelectors();
+      renderTacticSlots();
+      renderCalculator();
+      renderDbEditor();
+      showFeedback(`เพิ่มข้อมูลลง ${activeDbTab} แล้ว`, 'success');
+    });
+
+    document.getElementById('btnExportActiveCsv').addEventListener('click', () => {
+      const cols = DB_SCHEMAS[activeDbTab];
+      const rows = db[activeDbTab] || [];
+      const csvLines = [
+        cols.join(','),
+        ...rows.map(r => cols.map(c => `"${String(r[c] ?? '').replaceAll('"', '""')}"`).join(','))
+      ];
+      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${activeDbTab}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ db, builds }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ninety_thousand_ace_db.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('inputImportJson').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          if (parsed.db) db = parsed.db;
+          if (Array.isArray(parsed.builds)) builds = parsed.builds;
+          saveDb();
+          saveBuilds();
+          populateSelectors();
+          renderTacticSlots();
+          renderCalculator();
+          renderDbEditor();
+          showFeedback('นำเข้าไฟล์ JSON สำเร็จ', 'success');
+        } catch {
+          showFeedback('ไฟล์ JSON ไม่ถูกต้อง', 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('btnResetSeed').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      db = structuredClone(SEED_DB);
+      calcState.generalId = db.generals[0].id;
+      calcState.baseHp = 0;
+      calcState.baseAtk = 0;
+      document.getElementById('inputBaseHp').value = 0;
+      document.getElementById('inputBaseAtk').value = 0;
+      populateSelectors();
+      renderTacticSlots();
+      renderCalculator();
+      renderDbEditor();
+      showFeedback('รีเซ็ตฐานข้อมูลกลับเป็นค่า Seed เริ่มต้นแล้ว', 'info');
+    });
+
+    // Restore last sync info if present
+    try {
+      const meta = JSON.parse(localStorage.getItem(SHEET_META_KEY) || 'null');
+      if (meta?.lastSync) {
+        document.getElementById('lastSyncInfo').textContent = `ซิงก์ล่าสุด: ${meta.lastSync} (${meta.syncedTabs} แท็บ)`;
+      }
+    } catch {}
+
+    populateSelectors();
+    renderTacticSlots();
+    renderCalculator();
+  </script>
+</body>
+</html>
